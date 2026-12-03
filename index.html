@@ -323,7 +323,7 @@ html{overflow-x:hidden}
   <!-- HERO -->
   <div class="hero">
     <div class="reveal">
-      <span class="pill">⚡ <b id="pill-trend">Live market data</b> · refreshed every 60s</span>
+      <span class="pill"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px"></i><b id="pill-trend">Live market data</b> · refreshed every 60s</span>
       <h1>Track <span class="rotator grad" id="rotator"><span>Bitcoin</span></span><br>in real time.</h1>
       <p class="lead">Live crypto prices, forex rates, market sentiment and heatmaps, all on one page.</p>
       <div class="cta">
@@ -357,7 +357,7 @@ html{overflow-x:hidden}
     <div class="sec-head reveal"><div><div class="eyebrow">Market pulse</div><h2>How's the market feeling?</h2></div></div>
     <div class="mood stagger">
       <div class="card glow gauge">
-        <h3 style="align-self:flex-start">😨 Fear & Greed Index</h3>
+        <h3 style="align-self:flex-start">Fear & Greed Index</h3>
         <svg viewBox="0 0 260 150">
           <defs><linearGradient id="gg" x1="0" x2="1"><stop offset="0" stop-color="#f43f5e"/><stop offset=".5" stop-color="#f5b942"/><stop offset="1" stop-color="#22c55e"/></linearGradient></defs>
           <path d="M20 130 A110 110 0 0 1 240 130" fill="none" stroke="rgba(120,140,190,.15)" stroke-width="18" stroke-linecap="round"/>
@@ -369,11 +369,11 @@ html{overflow-x:hidden}
         <div class="muted" style="margin-top:4px">Updated daily · alternative.me</div>
       </div>
       <div class="card glow">
-        <h3>🔥 Trending searches</h3>
+        <h3>Trending searches</h3>
         <div id="trending"><div class="skel" style="margin:10px 0"></div><div class="skel" style="margin:10px 0"></div><div class="skel" style="margin:10px 0"></div></div>
       </div>
       <div class="card glow">
-        <h3>🚀 Top movers <span class="tabs" id="mover-tabs"><button class="active" data-m="g">Gainers</button><button data-m="l">Losers</button></span></h3>
+        <h3>Top movers <span class="tabs" id="mover-tabs"><button class="active" data-m="g">Gainers</button><button data-m="l">Losers</button></span></h3>
         <div id="movers"><div class="skel" style="margin:10px 0"></div><div class="skel" style="margin:10px 0"></div></div>
       </div>
     </div>
@@ -429,7 +429,7 @@ html{overflow-x:hidden}
     <div class="sec-head reveal">
       <div><div class="eyebrow">Markets</div><h2>Top 50 cryptocurrencies</h2></div>
       <div style="display:flex;gap:8px">
-        <input id="search" placeholder="🔍 Search coin…">
+        <input id="search" placeholder="Search coin…">
         <select id="vs" aria-label="Table currency"><option value="usd">USD</option><option value="eur">EUR</option><option value="gbp">GBP</option><option value="jpy">JPY</option><option value="php">PHP</option></select>
       </div>
     </div>
@@ -474,7 +474,7 @@ const $$ = s => [...document.querySelectorAll(s)];
 const CG = "https://api.coingecko.com/api/v3";
 const FIATS = ["USD","EUR","GBP","JPY","AUD","CAD","CHF","CNY","HKD","SGD","PHP","INR","KRW","MXN","BRL","NZD","SEK","ZAR","THB","IDR","MYR"];
 const FX_SHOW = ["USD","EUR","GBP","JPY","AUD","CAD","CHF","CNY","HKD","SGD","PHP","INR","KRW","MXN","NZD","ZAR"];
-const FLAGS = {USD:"🇺🇸",EUR:"🇪🇺",GBP:"🇬🇧",JPY:"🇯🇵",AUD:"🇦🇺",CAD:"🇨🇦",CHF:"🇨🇭",CNY:"🇨🇳",HKD:"🇭🇰",SGD:"🇸🇬",PHP:"🇵🇭",INR:"🇮🇳",KRW:"🇰🇷",MXN:"🇲🇽",NZD:"🇳🇿",ZAR:"🇿🇦"};
+const FLAGS = {USD:"",EUR:"",GBP:"",JPY:"",AUD:"",CAD:"",CHF:"",CNY:"",HKD:"",SGD:"",PHP:"",INR:"",KRW:"",MXN:"",NZD:"",ZAR:""};
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 let showAll = false, coins = [], prevPrice = {}, vs = "usd", days = 7, moverMode = "g";
@@ -499,7 +499,21 @@ function pct(n){
   if (n == null) return '<span class="muted">—</span>';
   return `<span class="${n>=0?"up":"down"} num">${n>=0?"▲":"▼"} ${Math.abs(n).toFixed(2)}%</span>`;
 }
-async function getJSON(url){ const r = await fetch(url); if (!r.ok) throw new Error(r.status); return r.json(); }
+const _cache = new Map(); let _cgNext = 0;
+async function getJSON(url, ttl = 55000){
+  const hit = _cache.get(url); if (hit && Date.now() - hit.t < ttl) return hit.d;
+  const isCG = url.startsWith(CG);
+  for (let attempt = 0; attempt < 4; attempt++){
+    if (isCG){ const wait = Math.max(0, _cgNext - Date.now()); _cgNext = Math.max(Date.now(), _cgNext) + 1300; if (wait) await new Promise(r => setTimeout(r, wait)); }
+    try{
+      const r = await fetch(url);
+      if (r.ok){ const d = await r.json(); _cache.set(url, {t: Date.now(), d}); return d; }
+      if (r.status !== 429 && r.status < 500) throw new Error(r.status);
+    }catch(e){ if (attempt === 3) { if (hit) return hit.d; throw e; } }
+    await new Promise(r => setTimeout(r, [2000, 5000, 10000][attempt] || 10000));
+  }
+  if (hit) return hit.d; throw new Error("unavailable");
+}
 
 /* count-up animation */
 function countUp(el, to, formatter, dur = 1400){
@@ -643,9 +657,16 @@ function selectCoin(id){
 }
 async function loadChart(){
   try{
-    const d = await getJSON(`${CG}/coins/${selected.id}/market_chart?vs_currency=${vs}&days=${days}`);
+    chart.points = []; chart.msg = "Loading chart…"; drawChart();
+    const d = await getJSON(`${CG}/coins/${selected.id}/market_chart?vs_currency=${vs}&days=${days}`, 300000);
     chart.points = d.prices;
-  }catch(e){ chart.points = []; }
+  }catch(e){
+    const c = coins.find(x => x.id === selected.id), sp = c && c.sparkline_in_7d && c.sparkline_in_7d.price;
+    if (sp && sp.length && +days <= 7){
+      const pts = +days === 1 ? sp.slice(-24) : sp, t1 = Date.now(), step = 3600e3;
+      chart.points = pts.map((v, i) => [t1 - (pts.length - 1 - i) * step, v]);
+    } else { chart.points = []; chart.msg = "Chart is busy, retrying in a moment…"; clearTimeout(chart.retry); chart.retry = setTimeout(loadChart, 15000); }
+  }
   const ys = chart.points.map(p=>p[1]);
   if (ys.length){
     $("#r-hi").textContent = fmt(Math.max(...ys)); $("#r-lo").textContent = fmt(Math.min(...ys));
@@ -664,7 +685,7 @@ function drawChart(){
   const W = cv.clientWidth, H = cv.clientHeight;
   cv.width = W*dpr; cv.height = H*dpr;
   const ctx = cv.getContext("2d"); ctx.scale(dpr,dpr); ctx.clearRect(0,0,W,H);
-  if (!points.length){ ctx.fillStyle="#8b97b2"; ctx.font="14px Space Grotesk, system-ui"; ctx.fillText("Chart loading or unavailable…",16,30); return; }
+  if (!points.length){ ctx.fillStyle="#8b97b2"; ctx.font="14px Space Grotesk, system-ui"; ctx.fillText(chart.msg || "Loading chart…",16,30); return; }
   const ys = points.map(p=>p[1]), min = Math.min(...ys), max = Math.max(...ys);
   const padL=4, padR=84, padT=12, padB=26, w=W-padL-padR, h=H-padT-padB;
   const X = i => padL + i/(points.length-1)*w;
@@ -887,7 +908,7 @@ renderSessions(); setInterval(renderSessions, 1000);
 (async () => {
   await Promise.all([loadFX(), loadCoins(), loadGlobal(), loadFearGreed(), loadTrending()]);
   loadChart();
-  setInterval(loadCoins, 60000);
+  setInterval(loadCoins, 120000);
   setInterval(loadGlobal, 300000);
 })();
 </script>
